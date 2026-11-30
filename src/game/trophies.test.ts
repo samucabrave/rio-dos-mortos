@@ -136,8 +136,8 @@ test('evaluateTrophies unlocks campaign, combat, collectible, and platinum troph
   assert.equal(getActiveSlot(store).unlockedTrophies.length, ALL_TROPHY_IDS.length);
 });
 
-test('Default Windows icon file build/icon.ico exists and has valid ICO magic header', () => {
-  const icoPath = path.resolve(process.cwd(), 'build', 'icon.ico');
+test('Default Windows icon file electron/icon.ico exists and has valid ICO magic header', () => {
+  const icoPath = path.resolve(process.cwd(), 'electron', 'icon.ico');
   assert.equal(fs.existsSync(icoPath), true);
   const buf = fs.readFileSync(icoPath);
   assert.ok(buf.length > 100);

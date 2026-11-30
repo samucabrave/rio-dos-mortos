@@ -5,7 +5,7 @@ O projeto já está configurado com o workflow **`.github/workflows/release-wind
 ## O que acontece a cada atualização que você envia para o GitHub
 
 1. **Validação automática**: o GitHub Actions verifica o código TypeScript (`npm run lint`) e executa todos os 16 testes unitários do jogo (`npm test`).
-2. **Compilação nativa no Windows**: em um servidor Windows da própria Microsoft (`windows-latest`), ele gera automaticamente os dois executáveis já com o seu ícone (`build/icon.ico`):
+2. **Compilação nativa no Windows**: em um servidor Windows da própria Microsoft (`windows-latest`), ele gera automaticamente os dois executáveis já com o seu ícone (`electron/icon.ico`):
    - `Rio-dos-Mortos-v<versão>-Portable.exe` *(roda direto sem instalar)*
    - `Rio-dos-Mortos-v<versão>-Instalador.exe` *(instalador Windows com atalho na Área de Trabalho)*
 3. **Publicação automática em Releases**: os dois `.exe` são publicados automaticamente na aba **Releases** do seu repositório no GitHub (com nome de versão tipo `v1.0.0-build.5` para builds de teste em cada push).

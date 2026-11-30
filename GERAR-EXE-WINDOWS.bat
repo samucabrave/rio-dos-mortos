@@ -6,7 +6,7 @@ echo      RIO DOS MORTOS - GERADOR DE .EXE PARA WINDOWS
 echo ========================================================
 echo.
 echo [DICA] Para trocar o icone do jogo, basta substituir o arquivo:
-echo        build\icon.ico (256x256 .ico) antes de rodar este script!
+echo        electron\icon.ico (256x256 .ico) antes de rodar este script!
 echo.
 echo [AVISO] Nao clique dentro desta janela preta durante o processo
 echo         (no Windows isso pausa a execucao - se travar, aperte ENTER).

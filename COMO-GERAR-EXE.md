@@ -4,10 +4,10 @@ O projeto já está configurado com **Electron** + **Electron Builder** para ger
 
 ## 1. Como trocar o ícone (.ico) do jogo
 
-O jogo já vem com um ícone padrão em **`build/icon.ico`**. Para usar o seu próprio ícone:
+O jogo já vem com um ícone padrão em **`electron/icon.ico`**. Para usar o seu próprio ícone:
 
 1. Prepare um arquivo **`.ico`** (recomendado `256×256` pixels).
-2. Substitua o arquivo **`build/icon.ico`** mantendo exatamente o nome `icon.ico`.
+2. Substitua o arquivo **`electron/icon.ico`** mantendo exatamente o nome `icon.ico`.
 3. Rode o `GERAR-EXE-WINDOWS.bat` novamente — o novo ícone aparecerá no arquivo `.exe`, no instalador, no atalho da Área de Trabalho e na janela/barra de tarefas quando o jogo estiver rodando.
 
 ## 2. Passo a passo para gerar o .exe

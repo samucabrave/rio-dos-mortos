@@ -56,7 +56,7 @@ function resolveDistFile(urlPath) {
 }
 
 function createWindow() {
-  const iconPath = path.resolve(__dirname, '..', 'build', 'icon.ico');
+  const iconPath = path.resolve(__dirname, 'icon.ico');
   const win = new BrowserWindow({
     width: 1280,
     height: 720,
