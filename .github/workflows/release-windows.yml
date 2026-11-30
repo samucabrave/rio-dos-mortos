@@ -1,0 +1,190 @@
+# ==============================================================================
+# Rio dos Mortos — GitHub Actions CI/CD (Versionamento + Build Windows .EXE)
+# ==============================================================================
+# Funciona automaticamente usando o GITHUB_TOKEN nativo (sem precisar configurar secrets!):
+#   1. A cada push na branch principal (main/master):
+#      - Roda TypeScript lint + todos os testes unitários do jogo
+#      - Compila o jogo em runner nativo do Windows (Portable + Instalador com build\icon.ico)
+#      - Publica automaticamente uma Pre-release versionada (ex: v1.0.0-build.12) na aba
+#        "Releases" do GitHub com link direto de download para os jogadores!
+#   2. Ao criar uma tag (ex: v1.1.0) ou clicar em "Run workflow" no GitHub:
+#      - Publica uma Release oficial ("Latest") com os dois executáveis anexados.
+# ==============================================================================
+
+name: Build & Release Rio dos Mortos
+
+on:
+  push:
+    branches:
+      - main
+      - master
+    tags:
+      - "v*"
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Número da versão oficial (ex: 1.1.0). Deixe vazio para usar package.json + build."
+        required: false
+        default: ""
+      prerelease:
+        description: "Marcar como versão de testes (Pre-release)?"
+        type: boolean
+        required: false
+        default: false
+
+permissions:
+  contents: write
+
+concurrency:
+  group: rio-dos-mortos-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  # ----------------------------------------------------------------------------
+  # 1. VALIDATE — Verifica TypeScript e roda os 16 testes unitários do jogo
+  # ----------------------------------------------------------------------------
+  validate:
+    name: Validar Código & Testes
+    runs-on: ubuntu-latest
+    steps:
+      - name: Baixar código
+        uses: actions/checkout@v4
+
+      - name: Configurar Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Instalar dependências
+        run: npm install --no-audit --no-fund --legacy-peer-deps
+
+      - name: Verificar TypeScript (lint)
+        run: npm run lint
+
+      - name: Rodar testes unitários do jogo
+        run: npm test
+
+      - name: Testar build Web (Vite)
+        run: npm run build
+
+  # ----------------------------------------------------------------------------
+  # 2. BUILD & RELEASE — Gera os .exe nativos no Windows e publica em Releases
+  # ----------------------------------------------------------------------------
+  build-windows:
+    name: Gerar Executáveis Windows (.exe)
+    needs: validate
+    runs-on: windows-latest
+    steps:
+      - name: Baixar código
+        uses: actions/checkout@v4
+
+      - name: Configurar Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Calcular versão do build
+        id: meta
+        shell: pwsh
+        run: |
+          $pkg = Get-Content -Raw -Path package.json | ConvertFrom-Json
+          $baseVer = $pkg.version
+
+          if ("${{ github.event_name }}" -eq "workflow_dispatch" -and "${{ inputs.version }}".Trim() -ne "") {
+            $clean = "${{ inputs.version }}".Trim().TrimStart("v")
+            $tag = "v$clean"
+            $isPre = "${{ inputs.prerelease }}"
+          } elseif ("${{ github.ref_type }}" -eq "tag") {
+            $tag = "${{ github.ref_name }}"
+            $clean = $tag.TrimStart("v")
+            $isPre = if ($clean -match "-") { "true" } else { "false" }
+          } else {
+            $clean = "$baseVer-build.${{ github.run_number }}"
+            $tag = "v$clean"
+            $isPre = "true"
+          }
+
+          $winVer = ($clean -split "-")[0]
+          "version=$clean" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
+          "tag=$tag" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
+          "win_version=$winVer" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
+          "is_prerelease=$isPre" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
+          Write-Host "Versão deste build: $tag (Windows FileVersion: $winVer | Pre-release: $isPre)"
+
+      - name: Instalar dependências do jogo
+        run: npm install --no-audit --no-fund --legacy-peer-deps
+
+      - name: Compilar jogo (Vite)
+        run: npm run build
+
+      - name: Instalar Electron & Electron Builder
+        run: npm install --no-save --no-audit --no-fund --legacy-peer-deps electron@35 electron-builder@26
+
+      - name: Injetar versão nos metadados do executável
+        shell: pwsh
+        run: |
+          $pkg = Get-Content -Raw -Path package.json | ConvertFrom-Json
+          $pkg.version = "${{ steps.meta.outputs.win_version }}"
+          $pkg | ConvertTo-Json -Depth 10 | Set-Content -Path package.json -Encoding UTF8
+
+      - name: Empacotar Portable.exe e Instalador.exe (Windows x64)
+        run: npx electron-builder --config electron-builder.json --win portable nsis
+
+      - name: Versionar nomes dos arquivos .exe
+        shell: pwsh
+        run: |
+          $v = "${{ steps.meta.outputs.version }}"
+          Copy-Item "dist-exe\Rio-dos-Mortos-Portable.exe" "dist-exe\Rio-dos-Mortos-v$v-Portable.exe" -Force
+          Copy-Item "dist-exe\Rio-dos-Mortos-Instalador.exe" "dist-exe\Rio-dos-Mortos-v$v-Instalador.exe" -Force
+          Get-ChildItem "dist-exe"
+
+      - name: Salvar executáveis nos Artifacts do workflow
+        uses: actions/upload-artifact@v4
+        with:
+          name: rio-dos-mortos-v${{ steps.meta.outputs.version }}-win64
+          path: |
+            dist-exe/Rio-dos-Mortos-v*-Portable.exe
+            dist-exe/Rio-dos-Mortos-v*-Instalador.exe
+          retention-days: 30
+
+      - name: Publicar GitHub Release com links diretos de download
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $tag = "${{ steps.meta.outputs.tag }}"
+          $v = "${{ steps.meta.outputs.version }}"
+          $isPre = "${{ steps.meta.outputs.is_prerelease }}"
+          $portable = "dist-exe\Rio-dos-Mortos-v$v-Portable.exe"
+          $installer = "dist-exe\Rio-dos-Mortos-v$v-Instalador.exe"
+
+          $notesLines = @(
+            "## Rio dos Mortos — $tag",
+            "",
+            "Escolha abaixo como prefere jogar no Windows (64-bit):",
+            "- **Portátil** (Rio-dos-Mortos-v$v-Portable.exe): não precisa instalar — baixe e dê dois cliques para jogar!",
+            "- **Instalador** (Rio-dos-Mortos-v$v-Instalador.exe): instala no computador e cria atalhos na Área de Trabalho e no Menu Iniciar.",
+            "",
+            "> Suporta Teclado e Controle (Xbox / PlayStation / USB), 3 idiomas (PT / EN / ES), 3 slots de Save, 12 Troféus e 21 colecionáveis secretos."
+          )
+          $notes = $notesLines -join [Environment]::NewLine
+
+          $releaseExists = $false
+          gh release view "$tag" *> $null
+          if ($LASTEXITCODE -eq 0) { $releaseExists = $true }
+
+          if ($releaseExists) {
+            gh release upload "$tag" "$portable" "$installer" --clobber
+          } else {
+            $argsList = @(
+              "release", "create", "$tag",
+              "$portable", "$installer",
+              "--title", "Rio dos Mortos $tag",
+              "--notes", $notes,
+              "--target", "${{ github.sha }}"
+            )
+            if ($isPre -eq "true") {
+              $argsList += "--prerelease"
+            }
+            gh @argsList
+          }
