@@ -1,0 +1,57 @@
+# ==============================================================================
+# Sincronização automática GitHub -> GitLab (funciona no GitLab Free!)
+# ==============================================================================
+# A cada push na branch principal ou nova tag de versão (v1.0.0, v1.1.0...)
+# no GitHub, este workflow espelha automaticamente o código para o GitLab,
+# disparando o pipeline do .gitlab-ci.yml instantaneamente.
+#
+# Configure 2 Secrets no GitHub (Settings -> Secrets and variables -> Actions):
+#   1. GITLAB_REPO_URL -> ex: gitlab.com/SEU_USUARIO/rio-dos-mortos.git (sem https://)
+#   2. GITLAB_TOKEN    -> Project Access Token do GitLab com permissão write_repository
+# ==============================================================================
+
+name: Sync to GitLab CI
+
+on:
+  push:
+    branches:
+      - main
+      - master
+    tags:
+      - "v*"
+  workflow_dispatch:
+
+jobs:
+  mirror-to-gitlab:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout full history & tags
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Validate GitLab secrets
+        env:
+          GITLAB_REPO_URL: ${{ secrets.GITLAB_REPO_URL }}
+          GITLAB_TOKEN: ${{ secrets.GITLAB_TOKEN }}
+        run: |
+          if [ -z "$GITLAB_REPO_URL" ] || [ -z "$GITLAB_TOKEN" ]; then
+            echo "ERRO: Configure os secrets GITLAB_REPO_URL e GITLAB_TOKEN no GitHub."
+            echo "Veja o passo a passo completo em COMO-CONFIGURAR-GITLAB-CI.md"
+            exit 1
+          fi
+
+      - name: Push branch & tags to GitLab (triggers GitLab CI)
+        env:
+          GITLAB_REPO_URL: ${{ secrets.GITLAB_REPO_URL }}
+          GITLAB_TOKEN: ${{ secrets.GITLAB_TOKEN }}
+        run: |
+          CLEAN_URL="${GITLAB_REPO_URL#https://}"
+          CLEAN_URL="${CLEAN_URL#http://}"
+          git remote add gitlab "https://oauth2:${GITLAB_TOKEN}@${CLEAN_URL}"
+          if [ "${GITHUB_REF_TYPE}" = "tag" ]; then
+            git push gitlab "refs/tags/${GITHUB_REF_NAME}" --force
+          else
+            git push gitlab "HEAD:refs/heads/${GITHUB_REF_NAME}" --force-with-lease || git push gitlab "HEAD:refs/heads/${GITHUB_REF_NAME}"
+            git push gitlab --tags
+          fi

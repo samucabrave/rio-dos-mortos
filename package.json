@@ -11,7 +11,8 @@
     "build:exe": "vite build && npx --yes electron-builder --config electron-builder.json --win portable nsis",
     "preview": "vite preview",
     "clean": "rm -rf dist dist-exe server.js",
-    "lint": "tsc --noEmit"
+    "lint": "tsc --noEmit",
+    "test": "tsx --test src/game/physics.test.ts src/game/saveSystem.test.ts src/game/settings.test.ts src/game/trophies.test.ts"
   },
   "dependencies": {
     "@google/genai": "^2.4.0",
