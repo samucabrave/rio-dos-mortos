@@ -55,7 +55,7 @@ if %errorlevel% neq 0 (
 
 echo.
 echo [3/4] Instalando empacotador Electron...
-call npm install --no-save --no-audit --no-fund --legacy-peer-deps --loglevel=info electron@35 electron-builder@26
+call npm install --no-save --no-audit --no-fund --legacy-peer-deps --loglevel=info electron@35.2.0 electron-builder@25.1.8
 if %errorlevel% neq 0 (
   echo [ERRO] Falha ao instalar Electron.
   pause
@@ -63,10 +63,21 @@ if %errorlevel% neq 0 (
 )
 
 echo.
-echo [4/4] Gerando executavel Windows (%TARGET_FLAGS%)...
-call npx electron-builder --config electron-builder.json %TARGET_FLAGS%
+echo [4/4] Preparando pasta build-app e gerando executavel Windows (%TARGET_FLAGS%)...
+call node electron\prepare-build.mjs
+if %errorlevel% neq 0 (
+  echo [ERRO] Falha ao preparar pasta build-app.
+  pause
+  exit /b 1
+)
+
+set CSC_IDENTITY_AUTO_DISCOVERY=false
+for /f "delims=" %%v in ('node -p "require('./node_modules/electron/package.json').version"') do set ELECTRON_VER=%%v
+call npx electron-builder --config electron-builder.json %TARGET_FLAGS% --publish never -c.electronVersion=%ELECTRON_VER%
 if %errorlevel% neq 0 (
   echo [ERRO] Falha ao gerar o arquivo .exe.
+  echo [DICA] Se aparecer erro de "symbolic link", execute este arquivo como Administrador
+  echo        ou ative o "Modo de Desenvolvedor" nas Configuracoes do Windows.
   pause
   exit /b 1
 )

@@ -4,7 +4,7 @@
 # Funciona automaticamente usando o GITHUB_TOKEN nativo (sem precisar configurar secrets!):
 #   1. A cada push na branch principal (main/master):
 #      - Roda TypeScript lint + todos os testes unitários do jogo
-#      - Compila o jogo em runner nativo do Windows (Portable + Instalador com build\icon.ico)
+#      - Compila o jogo em runner nativo do Windows (Portable + Instalador com electron\icon.ico)
 #      - Publica automaticamente uma Pre-release versionada (ex: v1.0.0-build.12) na aba
 #        "Releases" do GitHub com link direto de download para os jogadores!
 #   2. Ao criar uma tag (ex: v1.1.0) ou clicar em "Run workflow" no GitHub:
@@ -118,22 +118,30 @@ jobs:
         run: npm run build
 
       - name: Instalar Electron & Electron Builder
-        run: npm install --no-save --no-audit --no-fund --legacy-peer-deps electron@35 electron-builder@26
-
-      - name: Injetar versão nos metadados do executável
         shell: pwsh
         run: |
-          $pkg = Get-Content -Raw -Path package.json | ConvertFrom-Json
-          $pkg.version = "${{ steps.meta.outputs.win_version }}"
-          $pkg | ConvertTo-Json -Depth 10 | Set-Content -Path package.json -Encoding UTF8
+          Remove-Item -Force -ErrorAction SilentlyContinue bun.lock
+          npm install --no-save --no-audit --no-fund --legacy-peer-deps electron@35.2.0 electron-builder@25.1.8
+
+      - name: Preparar pasta limpa build-app/ com versão e metadados
+        shell: pwsh
+        run: |
+          node electron/prepare-build.mjs --version=${{ steps.meta.outputs.win_version }}
 
       - name: Empacotar Portable.exe e Instalador.exe (Windows x64)
-        run: npx electron-builder --config electron-builder.json --win portable nsis
+        shell: pwsh
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: "false"
+        run: |
+          $electronVer = (node -p "require('./node_modules/electron/package.json').version").Trim()
+          Write-Host "Empacotando com Electron v$electronVer..."
+          npx electron-builder --config electron-builder.json --win portable nsis --publish never "-c.electronVersion=$electronVer"
 
       - name: Versionar nomes dos arquivos .exe
         shell: pwsh
         run: |
           $v = "${{ steps.meta.outputs.version }}"
+          Get-ChildItem "dist-exe"
           Copy-Item "dist-exe\Rio-dos-Mortos-Portable.exe" "dist-exe\Rio-dos-Mortos-v$v-Portable.exe" -Force
           Copy-Item "dist-exe\Rio-dos-Mortos-Instalador.exe" "dist-exe\Rio-dos-Mortos-v$v-Instalador.exe" -Force
           Get-ChildItem "dist-exe"
@@ -169,9 +177,10 @@ jobs:
           )
           $notes = $notesLines -join [Environment]::NewLine
 
-          $releaseExists = $false
-          gh release view "$tag" *> $null
-          if ($LASTEXITCODE -eq 0) { $releaseExists = $true }
+          $ErrorActionPreference = 'Continue'
+          $null = gh release view "$tag" 2>&1
+          $releaseExists = ($LASTEXITCODE -eq 0)
+          $ErrorActionPreference = 'Stop'
 
           if ($releaseExists) {
             gh release upload "$tag" "$portable" "$installer" --clobber

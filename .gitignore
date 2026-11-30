@@ -3,6 +3,7 @@ build/*
 !build/icon.ico
 dist/
 dist-exe/
+build-app/
 coverage/
 .DS_Store
 *.log

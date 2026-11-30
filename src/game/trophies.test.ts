@@ -136,13 +136,29 @@ test('evaluateTrophies unlocks campaign, combat, collectible, and platinum troph
   assert.equal(getActiveSlot(store).unlockedTrophies.length, ALL_TROPHY_IDS.length);
 });
 
-test('Default Windows icon file electron/icon.ico exists and has valid ICO magic header', () => {
+test('Default Windows icon file electron/icon.ico has multi-size uncompressed BMP DIB frames for NSIS & Windows', () => {
   const icoPath = path.resolve(process.cwd(), 'electron', 'icon.ico');
   assert.equal(fs.existsSync(icoPath), true);
   const buf = fs.readFileSync(icoPath);
-  assert.ok(buf.length > 100);
+  assert.ok(buf.length > 1000);
   // Windows ICO magic header: 00 00 01 00
   assert.equal(buf.readUInt16LE(0), 0);
   assert.equal(buf.readUInt16LE(2), 1);
-  assert.ok(buf.readUInt16LE(4) >= 1);
+  const count = buf.readUInt16LE(4);
+  assert.ok(count >= 4);
+
+  let has256 = false;
+  for (let i = 0; i < count; i++) {
+    const base = 6 + i * 16;
+    const width = buf[base] === 0 ? 256 : buf[base];
+    const height = buf[base + 1] === 0 ? 256 : buf[base + 1];
+    const offset = buf.readUInt32LE(base + 12);
+    // Uncompressed BITMAPINFOHEADER (biSize=40, biCompression=0 BI_RGB) for full NSIS compatibility
+    assert.equal(buf.readUInt32LE(offset), 40);
+    assert.equal(buf.readUInt32LE(offset + 16), 0);
+    if (width === 256 && height === 256) {
+      has256 = true;
+    }
+  }
+  assert.equal(has256, true);
 });

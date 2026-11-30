@@ -3,8 +3,13 @@
   "appId": "br.com.riodosmortos.game",
   "productName": "Rio dos Mortos",
   "directories": {
+    "app": "build-app",
     "output": "dist-exe"
   },
+  "asar": true,
+  "npmRebuild": false,
+  "buildDependenciesFromSource": false,
+  "publish": null,
   "files": [
     "dist/**/*",
     "electron/icon.ico",
@@ -16,6 +21,7 @@
   },
   "win": {
     "icon": "electron/icon.ico",
+    "forceCodeSigning": false,
     "target": [
       {
         "target": "portable",
