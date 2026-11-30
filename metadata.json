@@ -1,0 +1,6 @@
+{
+  "name": "Rio dos Mortos",
+  "description": "Jogo 2D de ação e plataforma estilo Dead Cells e Metal Slug ambientado no Rio de Janeiro contra zumbis de camisa do Brasil atirando com sinal de arma na mão.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
